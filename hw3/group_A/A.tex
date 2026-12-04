@@ -91,16 +91,9 @@
 \author{Edoardo Gargiulo, Matteo Martellini, Marco Bares, Adrian Fluder, Andreas Jean T Caeyman}
 \date{4 December 2026}
 
-\usepackage{fancyhdr}
-\pagestyle{fancy}
-\fancyhf{}
-\fancyfoot[L]{Group A}
-\fancyfoot[C]{\thepage}
-\renewcommand{\headrulewidth}{0pt}
 \begin{document}
 
 \maketitle
-\thispagestyle{fancy}
 \subsection*{Question 1}
 From the problem setup, the predicted state at step $t+k$ (for $k = 1, \dots, T$) is given by:
 \[
@@ -133,14 +126,18 @@ Fix the measured state $z_t$ and the horizon $T\geq 1$. The prediction formula f
 \]
 The term $Cz_t$ is fixed during the optimization. The matrix $A$ describes how a change in the control plan affects the predicted states.
 
-To prove that $A$ has full column rank, consider two control plans $u$ and $w$ with $A(u-w)=0$. They predict the same trajectory from $z_t$, so they predict the same velocities. For either plan, the noise-free velocity update is $v_{t+j+1}=v_{t+j}+u_{t+j}$ when the command is $u_{t+j}$. The first command is determined by $v_{t+1}-v_t$, where $v_t$ is known. Each later command is determined by the difference of two consecutive predicted velocities. Thus the two plans agree in every command. In particular, if $Ah=0$, comparing the plans $h$ and $0$ gives $h=0$. Hence $\ker A=\{0\}$ and $A$ has full column rank.
+To prove that $A$ has full column rank, Suppose two plans \(u\) and \(\tilde u\) start from the same state \(z_t\). Since the prediction is \(z=Au+Cz_t\), the difference between their predicted trajectories is
+\[
+(Au+Cz_t)-(A\tilde u+Cz_t)=A(u-\tilde u).
+\]
+If \(A(u-\tilde u)=0\), the two trajectories agree at every step. They predict the same trajectory from $z_t$, so they predict the same velocities. For either plan, the noise-free velocity update is $v_{t+j+1}=v_{t+j}+u_{t+j}$ when the command is $u_{t+j}$. The first command is determined by $v_{t+1}-v_t$, where $v_t$ is known. Each later command is determined by the difference of two consecutive predicted velocities. Thus the two plans agree in every command. In particular, if $Ah=0$, comparing the plans $h$ and $0$ gives $h=0$. Hence $\ker A=\{0\}$ and $A$ has full column rank. This conclusion can also be drawn from the lower-triangular structure of the matrix $A$ and the full column rank of $B$, since $A$ is of full column-rank if $B$ is of full column-rank.
 
 To apply Remark 4.33, expand the squared norm on the Euclidean space $\mathbb{R}^{2T}$:
 \[
  f(u)=\tfrac12 u^\top H u-b^\top u+c,\qquad
  H=A^\top A,\quad b=-A^\top C z_t,\quad c=\tfrac12\|C z_t\|_2^2.
 \]
-All three coefficients are fixed since $z_t$ and $T$ are fixed. The matrix $H$ is real and symmetric because $(A^\top A)^\top=A^\top A$. For every $h\ne 0$, full column rank gives $Ah\ne 0$, so $h^\top Hh=\|Ah\|_2^2>0$. Thus $H$ is positive definite. The spectral theorem gives an orthonormal eigenbasis $(q_i)$ with positive eigenvalues $\lambda_i$: indeed, $q_i^\top Hq_i=\lambda_i>0$ for each unit eigenvector. Set $\mu=\min_i\lambda_i>0$ and $L=\max_i\lambda_i$. For $h=\sum_i a_i q_i$, we have
+All three coefficients are fixed since $z_t$ and $T$ are fixed. The matrix $H$ is real and symmetric because $(A^\top A)^\top=A^\top A$. For every $h\ne 0$, full column rank gives $Ah\ne 0$, so $h^\top Hh=\|Ah\|_2^2>0$. Thus $H$ is positive definite. The spectral theorem gives an orthonormal eigenbasis $(q_i)$ with positive eigenvalues $\lambda_i$, i.e., $q_i^\top Hq_i=\lambda_i>0$ for each unit eigenvector. Set $\mu=\min_i\lambda_i>0$ and $L=\max_i\lambda_i$. For $h=\sum_i a_i q_i$, we have
 \[
  \mu\|h\|_2^2\leq \sum_i\lambda_i a_i^2=h^\top Hh\leq L\|h\|_2^2.
 \]
@@ -162,18 +159,18 @@ For Question 3, a direct least-squares solver is the natural implementation. The
 \subsection*{Question 3}
 The function \texttt{mpcfree} takes the current state $z_t\in\mathbb{R}^4$ and an integer prediction horizon $T\geq 1$. It constructs $A$ and $C$ as in Question 1 and uses a direct least-squares solver to find the unique plan $u^\star\in\mathbb{R}^{2T}$ minimizing $\tfrac12\|Au+Cz_t\|_2^2$. This plan stacks the two engine commands for each of the $T$ predicted time steps.
 
-The function returns the first two entries of $u^\star$, which give the command $u_t\in\mathbb{R}^2$. The controller applies this command and uses the next observed state to compute a fresh plan. The state and horizon suffice as inputs because the model is fixed, and the first command suffices as output because the remaining commands are superseded at the next step. The implementation is in \texttt{code/main.py}.
+The function returns the first two entries of $u^\star$, which give the command $u_t\in\mathbb{R}^2$. The controller applies this command and uses the next observed state to compute a fresh plan. The state and horizon suffice as inputs because the model is fixed, and the first command suffices as output because the remaining commands are superseded at the next step. The implementation is in \texttt{code.ipynb}.
 
 For $T=1$, the predicted position is $x_t+v_t$ for every command. The solver therefore minimizes the velocity term $\tfrac12\|v_t+u_t\|_2^2$, which gives $u_t=-v_t$.
 
 \subsection*{Question 4}
-The function \verb|simulate_free| in \texttt{code/main.py} starts from $z_0=(1,0,0,0.25)$ and runs the controller for 200 steps with $T=10$ and $\sigma=0.01$. At each step $t=0,\ldots,199$, it computes $u_t=\texttt{mpcfree}(z_t,T)$ from the observed state, draws a fresh independent $e_t\sim\mathcal N(0,I_4)$, and sets $z_{t+1}=Mz_t+Bu_t+\sigma e_t$. The function returns the 201 states, including $z_0$, and the 200 applied controls.
+The function \verb|simulate_free| in \texttt{code.ipynb} starts from $z_0=(1,0,0,0.25)$ and runs the controller for 200 steps with $T=10$ and $\sigma=0.01$. At each step $t=0,\ldots,199$, it computes $u_t=\texttt{mpcfree}(z_t,T)$ from the observed state, draws a fresh independent $e_t\sim\mathcal N(0,I_4)$, and sets $z_{t+1}=Mz_t+Bu_t+\sigma e_t$. The function returns the 201 states, including $z_0$, and the 200 applied controls.
 
 The upper panel of Figure~\ref{fig:q4-simulation} tracks $\|x_t\|_2$ and $\|v_t\|_2$, since the aim is both to reach the origin and to come to rest. A logarithmic vertical scale shows the initial approach and the smaller fluctuations that follow. With seed 329, the distance initially rises from $1$ to $1.039$: the first command changes the velocity, while the first position update still uses $v_0$. By step 4 the distance has fallen to $0.037$. Over steps 20 through 200 the median distance and speed are $0.0212$ and $0.0167$, respectively. Fresh noise continues to perturb the robot near the origin. The lower panel of Figure~\ref{fig:q4-simulation} tracks $\|u_t\|_\infty$, the largest absolute engine command, against the component-wise limit $0.01$ introduced in the next part. The first command is approximately $(-0.618,-0.405)$, so the largest component is about 62 times that limit. In this run, 160 of the 200 commands exceed the limit in at least one component. Even after the rapid initial approach, the unconstrained controller often uses more authority than the bounded engines can supply.
 
 
 \begin{center}
-\begin{minipage}{0.70\linewidth}
+\begin{minipage}{0.80\linewidth}
   \centering
   \refstepcounter{figure}\label{fig:q4-simulation}
   \includegraphics[width=\linewidth]{results/q4_simulation.pdf}\par\smallskip
@@ -227,13 +224,13 @@ For each $u\in \R^{2T}$ and $(\lambda,\tilde \lambda)\in \R^{2T}_{\geq 0}\times 
 \end{align*}
 
 The Lagrangian dual function  is  defined as 
-$L_\text D\colon \R^{2T}_{\geq 0}\times \R^{2T}_{\geq 0}\to \overline \R$, $L_\text{D}(\lambda,\tilde \lambda)=\inf_{u\in \R^{2T}} L(u,(\lambda,\tilde\lambda))$; we wish to find an explicit expression of $L_\text D$. Fix $(\lambda,\tilde\lambda)\in \R^{2T}_{\geq 0}\times \R^{2T}_{\geq 0}$ and write $F(u)=L(u,(\lambda, \tilde \lambda))$, for $u\in \R^{2T}$. Since $f$ is strongly convex (v. question 2) and the inner product is linear, we have that $F$ is strongly convex, hence it admits a unique minimizer $u^*\in \R^{2T}$, whence $L_\text D (\lambda,\tilde \lambda)=F(u*)$.
+$L_\text D\colon \R^{2T}_{\geq 0}\times \R^{2T}_{\geq 0}\to \overline \R$, $L_\text{D}(\lambda,\tilde \lambda)=\inf_{u\in \R^{2T}} L(u,(\lambda,\tilde\lambda))$; we wish to find an explicit expression of $L_\text D$. Fix $(\lambda,\tilde\lambda)\in \R^{2T}_{\geq 0}\times \R^{2T}_{\geq 0}$ and write $F(u)=L(u,(\lambda, \tilde \lambda))$, for $u\in \R^{2T}$. Since $f$ is strongly convex (v. question 2) and the inner product is linear, we have that $F$ is strongly convex, hence, by theorem 4.28, it admits a unique minimizer $u^*\in \R^{2T}$, whence $L_\text D (\lambda,\tilde \lambda)=F(u^*)$.
 
 Using the expression obtained above, we have that
-$\nabla F(u)=\nabla f(u)+\lambda-\tilde \lambda=A\tran (Au+Cz_t)+\lambda-\tilde \lambda$. So $F$ is $\operatorname C^1$ and so, by first order optimality conditions, we have that $\nabla F(u^*)=0$, i.e. \[
+$\nabla F(u)=\nabla f(u)+\lambda-\tilde \lambda=A\tran (Au+Cz_t)+\lambda-\tilde \lambda$. So $F$ is $\operatorname C^1$ and so, by first order optimality conditions (corollary 4.23), we have that $\nabla F(u^*)=0$, i.e. \[
 \lambda-\tilde\lambda=-A\tran (Au^*+Cz_t),
 \tag{6.1}
-\] and, recalling that $A$ has full rank (v. question 2) and so $A\tran A$ is invertible, we have that $u^*=(A\tran A)^{-1}b$, where $b\coloneq -A\tran Cz_t-(\lambda-\tilde \lambda)$. Observe then that \[\norm {Au^*}^2=\inn{Au^*}{Au^*}=\inn{A\tran A u^*}{u^*}=\inn{b}{(A\tran A)^{-1}b}=\inn{A\tran Cz_t-(\lambda-\tilde \lambda)}{(A\tran A)^{-1} (A\tran Cz_t-(\lambda-\tilde \lambda))} \tag{6.2}\]
+\] and, recalling that $A$ has full rank (v. question 2) and so $A\tran A$ is invertible, we have that $u^*=(A\tran A)^{-1}b$, where $b\coloneq -A\tran Cz_t-(\lambda-\tilde \lambda)$. Observe then that \[\norm {Au^*}^2=\inn{Au^*}{Au^*}=\inn{A\tran A u^*}{u^*}=\inn{b}{(A\tran A)^{-1}b}=\inn{A\tran Cz_t+(\lambda-\tilde \lambda)}{(A\tran A)^{-1} (A\tran Cz_t+(\lambda-\tilde \lambda))} \tag{6.2}\]
 
 
 We now compute:
@@ -244,7 +241,7 @@ L_\text D(\lambda,\tilde \lambda) &= F(u^*)\\
 &= \frac 1 2 \norm{Au^*+Cz_t}^2-\inn{ Au^*+Cz_t} {A u^*}-u_\text{max}\sum_{i=1}^{2T}(\lambda_i+\tilde \lambda_i) \\
 &= \left(\frac  12 \norm {Au^*}^2+\frac 12 \norm {Cz_t}^2+\inn {Au^*}{Cz_t}\right)-\left(\norm {Au^*}^2+\inn {Cz_t}{Au^*}\right)-u_\text{max}\sum_{i=1}^{2T}(\lambda_i+\tilde \lambda_i)\\
 &= \frac 12 \norm {Cz_t}^2-\frac 12 \norm {Au^*}^2-u_\text{max}\sum_{i=1}^{2T}(\lambda_i+\tilde \lambda_i)\\
-&=  \frac 12 \norm {Cz_t}^2-\frac 12 \inn{A\tran Cz_t-(\lambda-\tilde \lambda)}{(A\tran A)^{-1} (A\tran Cz_t-(\lambda-\tilde \lambda))}-u_\text{max}\sum_{i=1}^{2T}(\lambda_i+\tilde \lambda_i) &&\text{(by (6.2))}
+&=  \frac 12 \norm {Cz_t}^2-\frac 12 \inn{A\tran Cz_t+(\lambda-\tilde \lambda)}{(A\tran A)^{-1} (A\tran Cz_t+(\lambda-\tilde \lambda))}-u_\text{max}\sum_{i=1}^{2T}(\lambda_i+\tilde \lambda_i) &&\text{(by (6.2))}
 \end{align*}
 Corollary 9.35 guarantees that strong Lagrangian duality holds for this problem: in fact, we showed in question 5 that $f|_S$ admits a global minimum and that constraint qualifications hold everywhere in $S$. 
 
@@ -270,15 +267,25 @@ We include \(u_{\max}\) as an optional input to compare engine strengths, and ex
 
 \subsection*{Question 9}
 
-The function \texttt{simulate\_pgd} repeats the \(200\)-step experiment of Question~4 with the same \(z_0\), \(T=10\), \(\sigma=0.01\) and seed \(329\). Using identical disturbances lets us compare the controllers under the same conditions. The trajectory plot uses equally scaled axes to show the extent of the overshoot. With initial vertical velocity \(0.25\) and \(u_{\max}=0.01\), even maximum braking without noise takes \(25\) steps to cancel this velocity, longer than the prediction horizon.
+\begin{center}
+\begin{minipage}{0.7\linewidth}
+  \centering
+  \refstepcounter{figure}\label{fig:q9-simulation}
+  \includegraphics[width=\linewidth]{results/figures_q7_q8_q9/q9_state_and_control.png}\par\smallskip
+  \small\textbf{Figure \thefigure.} Free and bounded MPC over 200 steps ($T=10$, $\sigma=0.01$, seed 329). The dashed line marks the engine limit of $0.01$.
+\end{minipage}
+\end{center}
 
-The upper panel tracks both \(\|x_t\|_2\) and \(\|v_t\|_2\), since a robot passing near the origin may still be moving quickly. Using the same steps \(20\) through \(200\) as in Question~4, the bounded controller's median distance and speed were \(1.6592\) and \(0.0959\), compared with \(0.0212\) and \(0.0167\) for the free controller. The lower panel uses \(\|u_t\|_\infty\) because it reaches the engine limit whenever either component does. The free controller exceeded \(0.01\) on \(160\) steps, while the bounded controller respected the limit throughout and reached it on \(198\) steps.
+The function \texttt{simulate\_pgd} repeats the \(200\)-step experiment of Question~4 with the same \(z_0\), \(T=10\), \(\sigma=0.01\) and seed \(329\). Using identical disturbances lets us compare the controllers under the same conditions (see Figure~\ref{fig:q9-simulation}). The trajectory plot uses equally scaled axes to show the extent of the overshoot. With initial vertical velocity \(0.25\) and \(u_{\max}=0.01\), even maximum braking without noise takes \(25\) steps to cancel this velocity, longer than the prediction horizon.
+
+The upper panel in Figure~\ref{fig:q9-simulation} tracks both \(\|x_t\|_2\) and \(\|v_t\|_2\), since a robot passing near the origin may still be moving quickly. Using the same steps \(20\) through \(200\) as in Question~4, the bounded controller's median distance and speed were \(1.6592\) and \(0.0959\), compared with \(0.0212\) and \(0.0167\) for the free controller. The lower panel in Figure~\ref{fig:q9-simulation} uses \(\|u_t\|_\infty\) because it reaches the engine limit whenever either component does. The free controller exceeded \(0.01\) on \(160\) steps, while the bounded controller respected the limit throughout and reached it on \(198\) steps.
 
 Four further trajectory plots vary one setting at a time over \(300\) steps using seed \(33\). The step-size plot tests whether solving the same problem at different rates changes the robot's path. In the \(200\)-step run above, increasing \(c\) from \(1\) to \(1.8\) reduced missed tolerances from \(145\) to zero with essentially the same medians, supporting the engine bound as the main explanation for the performance gap. The horizon plot compares how far ahead the robot must look: a command changes velocity after one step, but its effect on position first appears after two. The engine-strength plot shows how the available braking force affects overshoot. The noise plot scales the same disturbance sequence at each noise level so that differences in the paths reflect the disturbance magnitude.
 
-\subsection*{10}
+\subsection*{Question 10}
+In this homework, the minimization problem satisfies ideal conditions: the problem was strongly convex and (in the constrained case) the feasible set $S$ was defined by affine constraints, so that constraint qualifications hold at all feasible points. Moreover, strong duality holds. This makes the problem easier to tackle from a theoretical perspective, since we have several equivalent conditions identifying the minimizer, and we can use whichever is more convenient. It was also interesting to see how it was possible to compute the Lagrangian dual of the problem in an explicit form, though in this case solving it does not appear to be easier than solving the original problem.
 
-This homework showed us how the structure of an optimization problem guides the choice of algorithm. By stacking the dynamics in the prediction matrices $A$ and $C$, we obtained a least-squares objective for the whole control horizon. The predicted velocities determine each command through successive differences, which gives $A$ full column rank and makes the objective strongly convex. This explains both why the unconstrained minimizer is unique and why one full Newton step is enough in exact arithmetic. With bounded controls, the KKT conditions and the dual describe the constrained optimum, while projected gradient descent keeps every iterate feasible by clipping each component to the allowed interval.
+This homework also showed us how the structure of an optimization problem guides the choice of algorithm. By stacking the dynamics in the prediction matrices $A$ and $C$, we obtained a least-squares objective for the whole control horizon. The predicted velocities determine each command through successive differences, which gives $A$ full column rank and makes the objective strongly convex. This explains both why the unconstrained minimizer is unique and why one full Newton step is enough in exact arithmetic. With bounded controls, the KKT conditions and the dual describe the constrained optimum, while projected gradient descent keeps every iterate feasible by clipping each component to the allowed interval.
 
 The simulations showed how much the actuator limits matter. With the same initial state and disturbances, the unconstrained controller brought the robot close to the origin quickly, but exceeded the later engine limit on 160 of the 200 steps. The bounded controller respected that limit and had a much larger median distance from the origin over steps 20--200 ($1.6592$ versus $0.0212$). The initial vertical velocity helps explain this difference. Even without noise, maximum braking takes 25 steps to cancel that velocity, while the controller looks only 10 steps ahead. We also learned to track distance and speed together, since a robot can pass close to the origin while still moving quickly.
 
