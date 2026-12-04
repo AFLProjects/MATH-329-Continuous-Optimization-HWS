@@ -3,6 +3,8 @@ import numpy as np
 from matplotlib.figure import Figure
 
 DEFAULT = (10, 0.01, 1.0, 0.01)
+RESULTS_DIR = Path(__file__).resolve().parents[1] / "results"
+FIGURES_DIR = RESULTS_DIR / "figures_q7_q8_q9"
 COLORS = ["#183c77", "#bb4916", "#00816c", "#804398", "#765310"]
 GROUPS = {
     "step_size": ("PGD step size", [
@@ -99,7 +101,7 @@ def export(key, title, entries, paths, output_dir):
 
 
 def save_q9_figures(free_states, free_controls, bounded_states, bounded_controls,
-                    *, u_max, seed, output_dir="q9_figures"):
+                    *, u_max, seed, output_dir=FIGURES_DIR):
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     runs = [
@@ -150,29 +152,27 @@ def save_q9_figures(free_states, free_controls, bounded_states, bounded_controls
 
 
 
-def main():
-    out = Path(__file__).resolve().parent / "figures"
-    out.mkdir(exist_ok=True)
+def save_parameter_figures():
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+    disturbances = np.random.default_rng(33).standard_normal((300, 2, 2))
+    paths = {}
+    for key, (title, entries) in GROUPS.items():
+        print(f"Generating {key} comparison", flush=True)
+        for _, case in entries:
+            if case not in paths:
+                states, _ = simulate(case, disturbances)
+                paths[case] = states[:, :2]
+        export(key, title, entries, paths, FIGURES_DIR)
 
-    # Default Q4 and Q9 runs share the same noise at every physical step.
+
+def main():
     disturbances = np.random.default_rng(329).standard_normal((200, 2, 2))
     free_states, free_controls = simulate((10, None, 1, 0.01), disturbances)
     bounded_states, bounded_controls = simulate(DEFAULT, disturbances)
     save_q9_figures(free_states, free_controls, bounded_states, bounded_controls,
-                    u_max=DEFAULT[1], seed=329, output_dir=out)
-
-    # Retain the original comparisons
-    disturbances = np.random.default_rng(33).standard_normal((300, 2, 2))
-    paths = {}
-    for key, (title, entries) in GROUPS.items():
-        for label, case in entries:
-            if case not in paths:
-                print(f"Simulating {label}", flush=True)
-                states, _ = simulate(case, disturbances)
-                paths[case] = states[:, :2]
-        export(key, title, entries, paths, out)
-
-    print(f"Saved six PNGs in {out}")
+                    u_max=DEFAULT[1], seed=329)
+    save_parameter_figures()
+    print(f"Saved six PNGs in {FIGURES_DIR}")
 
 
 if __name__ == "__main__":
